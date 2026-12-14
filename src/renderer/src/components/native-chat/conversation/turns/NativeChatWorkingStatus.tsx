@@ -48,6 +48,7 @@ function turnStatusLabel(
 export function NativeChatWorkingStatus({
   bot,
   pendingLabel,
+  activity,
   startedAt,
   workedSeconds,
   verdict,
@@ -58,6 +59,8 @@ export function NativeChatWorkingStatus({
 }: {
   bot?: BotChatIdentity | null
   pendingLabel?: string
+  /** What the live turn is doing now, such as a provider retry; drawn after the clock. */
+  activity?: string | null
   startedAt: number | null
   workedSeconds?: number | null
   verdict?: AgentTurnOutcome
@@ -115,7 +118,12 @@ export function NativeChatWorkingStatus({
     <>
       {identity}
       {bot?.showName ? <span className="mr-1 text-chat-foreground">{bot.name}</span> : null}
-      <span>{label}</span>
+      <span className="shrink-0">{label}</span>
+      {active && activity ? (
+        <span className="min-w-0 truncate" title={activity}>
+          · {activity}
+        </span>
+      ) : null}
       {caret}
     </>
   )
@@ -147,7 +155,8 @@ export function NativeChatWorkingStatus({
                 t(
                   'components.native-chat.status.responding',
                   NATIVE_CHAT_TURN_STATUS_COPY.responding
-                )
+                ),
+                activity
               ]
                 .filter(Boolean)
                 .join(', ')

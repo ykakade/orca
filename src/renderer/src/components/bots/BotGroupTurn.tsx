@@ -48,6 +48,7 @@ import { type BotGroupTranscriptRows, useBotGroupTranscriptRows } from './bot-gr
 import { botCodedText } from '../../../../shared/bots/bot-failure-copy'
 import { isQuietBotGroupWake } from '../../../../shared/bots/bot-group-quiet-wake'
 import { BotGroupPeerRequestLine } from './BotGroupPeerRequestLine'
+import { botGroupTurnActivityText } from './bot-group-turn-activity'
 const noItems: never[] = []
 export const BotGroupTurn = memo(function BotGroupTurn({
   hostId,
@@ -131,6 +132,11 @@ export const BotGroupTurn = memo(function BotGroupTurn({
   const queued = session?.queuedMessages.holds(turn.operationId)
   const finished = botGroupTurnHasSavedEnd(turn)
   const working = !finished && !turn.revoked && lifecycle?.state === 'running'
+  // Session state is per member, so a retry shows only on this bot's live turn.
+  const activity = botGroupTurnActivityText(
+    session,
+    lifecycle ? { turnId: lifecycle.turnId, working } : null
+  )
   const rejection =
     (turn.error === undefined ? null : botCodedText(turn.error, turn.failure, t)) ??
     (submission?.dispatchState === 'rejected' ? submission.reason : null)
@@ -323,6 +329,7 @@ export const BotGroupTurn = memo(function BotGroupTurn({
             bot={{ name: turn.botName, src, outfit, fallback: botFallback(bot), showName: true }}
             {...status}
             pendingLabel={pendingLabel}
+            activity={activity}
             workedSeconds={
               membershipEnded || waiting || rejection || savedEnded ? 0 : status.workedSeconds
             }
