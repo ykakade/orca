@@ -193,7 +193,8 @@ export function lookupSmartGitHubSubmitItem({
 }
 
 export function getSmartGitHubSubmitResolution(
-  item: Pick<GitHubWorkItem, 'number' | 'title' | 'type' | 'url'>
+  item: Pick<GitHubWorkItem, 'number' | 'title' | 'type' | 'url'>,
+  { crossRepository = false }: { crossRepository?: boolean } = {}
 ): SmartGitHubSubmitResolution {
   const identity = resolveGitHubWorkItemIdentity(item)
   const normalizedItem = { ...item, type: identity.type, number: identity.number }
@@ -211,7 +212,8 @@ export function getSmartGitHubSubmitResolution(
     workspaceName,
     displayName: titleName?.displayName ?? fallbackName,
     linkedWorkItem,
-    linkedIssueNumber: identity.type === 'issue' ? identity.number : null,
-    linkedPR: identity.type === 'pr' ? identity.number : null
+    // Why: linked numbers are read against the project's repository; another repo links by URL only.
+    linkedIssueNumber: !crossRepository && identity.type === 'issue' ? identity.number : null,
+    linkedPR: !crossRepository && identity.type === 'pr' ? identity.number : null
   }
 }

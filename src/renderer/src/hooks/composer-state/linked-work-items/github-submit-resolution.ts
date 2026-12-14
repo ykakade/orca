@@ -55,6 +55,7 @@ import {
 } from './source-selection-decisions'
 
 import { getUnresolvedSmartGitHubSubmitMessage } from './github-submit-unresolved-message'
+import { lookupSelectedRepoSmartGitHubItem } from './github-submit-item-lookup'
 
 export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
   const {
@@ -162,37 +163,40 @@ export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
 
       const submitSelection = { kind: 'github-submit-lookup', query: name } as const
       smartSourceSelectionRef.current = submitSelection
-      const item = isProjectGroupTarget
-        ? (
-            await Promise.all(
-              folderSourceRepos.filter(isGitRepoKind).map((repo) =>
-                lookupSmartGitHubSubmitItem({
-                  repoPath: repo.path,
-                  repoId: repo.id,
-                  sourceContext: buildTaskSourceContextFromRepo({
-                    provider: 'github',
-                    projectId: repo.id,
-                    repo
-                  }),
-                  intent,
-                  workItem: lookupGitHubWorkItemForSource,
-                  workItemByOwnerRepo: lookupGitHubWorkItemByOwnerRepoForSource
-                }).catch(() => null)
+      const lookup = isProjectGroupTarget
+        ? {
+            crossRepository: false,
+            item:
+              (
+                await Promise.all(
+                  folderSourceRepos.filter(isGitRepoKind).map((repo) =>
+                    lookupSmartGitHubSubmitItem({
+                      repoPath: repo.path,
+                      repoId: repo.id,
+                      sourceContext: buildTaskSourceContextFromRepo({
+                        provider: 'github',
+                        projectId: repo.id,
+                        repo
+                      }),
+                      intent,
+                      workItem: lookupGitHubWorkItemForSource,
+                      workItemByOwnerRepo: lookupGitHubWorkItemByOwnerRepoForSource
+                    }).catch(() => null)
+                  )
+                )
               )
-            )
-          )
-            .filter((candidate): candidate is GitHubWorkItem => candidate !== null)
-            .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0]
+                .filter((candidate): candidate is GitHubWorkItem => candidate !== null)
+                .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0] ?? null
+          }
         : selectedRepo && selectedRepoIsGit
-          ? await lookupSmartGitHubSubmitItem({
+          ? await lookupSelectedRepoSmartGitHubItem({
               repoPath: selectedRepo.path,
               repoId: selectedRepo.id,
               sourceContext: selectedRepoGitHubSourceContext,
-              intent,
-              workItem: lookupGitHubWorkItemForSource,
-              workItemByOwnerRepo: lookupGitHubWorkItemByOwnerRepoForSource
+              intent
             })
           : null
+      const item = lookup?.item ?? null
       if (!item) {
         throw new Error(
           getUnresolvedSmartGitHubSubmitMessage(
@@ -204,7 +208,11 @@ export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
 
       const itemIdentity = resolveGitHubWorkItemIdentity(item)
       const prStartPoint =
-        !isProjectGroupTarget && itemIdentity.type === 'pr' && selectedRepo && selectedRepoIsGit
+        !isProjectGroupTarget &&
+        !lookup?.crossRepository &&
+        itemIdentity.type === 'pr' &&
+        selectedRepo &&
+        selectedRepoIsGit
           ? await resolveGitHubPrStartPointForRepo({
               repoId: selectedRepo.id,
               prNumber: itemIdentity.number,
@@ -216,7 +224,9 @@ export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
                 : {})
             })
           : null
-      const smartGitHubMetadata = getSmartGitHubSubmitResolution(item)
+      const smartGitHubMetadata = getSmartGitHubSubmitResolution(item, {
+        crossRepository: lookup?.crossRepository
+      })
       const resolution: Exclude<PendingSmartGitHubSubmitResolution, { kind: 'none' }> = prStartPoint
         ? {
             ...smartGitHubMetadata,
