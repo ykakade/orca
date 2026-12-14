@@ -9,10 +9,8 @@ import {
   findCatalogModel,
   getAgentSessionOptionLaunchCatalog
 } from '../../../../../shared/agent-session/options/agent-session-option-catalog'
-import {
-  sourceControlActionAgentPicksModel,
-  sourceControlActionOptions
-} from '../../../../../shared/source-control/ai/recipes/source-control-action-options'
+import { sourceControlActionOptions } from '../../../../../shared/source-control/ai/recipes/source-control-action-options'
+import { agentSettingsPicksModel } from './agent-settings-model-choice'
 import { encodeCatalogOptionValue } from '../../../../../shared/agent-session/options/selection/structured-agent-session-option-codec'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AgentSessionModelCatalogResult } from '../../../../../shared/agent-session/agent-session-wire'
@@ -98,7 +96,7 @@ export function AgentChoiceFields({
   onSelect: (patch: AgentChoicePatch) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const picksModel = sourceControlActionAgentPicksModel(agent)
+  const picksModel = agentSettingsPicksModel(agent)
   if (!agent || !picksModel) {
     return null
   }
